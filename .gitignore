@@ -1,0 +1,35 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# 앱 기록 폴더(샘플에서 테스트할 때 생김)
+.paperroom/
+
+# 릴리스 결과물(GitHub Releases 에 올라간다)
+/releases/v*/
+releases/**/*.exe
+releases/**/screens/
+releases/**/*.html
+build/
+

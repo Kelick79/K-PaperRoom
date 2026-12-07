@@ -1,0 +1,143 @@
+# Paper Room 설치 파일을 GitHub 의 Windows 빌드 PC 에서 만들어 GitHub Releases 에 올린다.
+#
+# 언제 돈다
+#   - 수동: 저장소 Actions 탭 → Release → Run workflow (main 기준). 태그 v<버전> 은 이 워크플로가 단다.
+#   - 태그: v<버전> 태그가 GitHub 에 올라오면.
+# 만드는 것 (릴리스 규칙 그대로): 설치 파일, 그림·글꼴을 내장한 소개 HTML 한 파일, RELEASE.md
+# 버전은 src-tauri/tauri.conf.json 의 version, 패치 노트는 CHANGELOG.md 의 "## v<버전>" 절에서 꺼낸다.
+# 같은 버전의 릴리스가 이미 있으면 덮어쓰지 않고 멈춘다(버전을 올리고 다시 돌린다).
+#
+# 비밀값(secrets)은 쓰지 않는다. 기본 GITHUB_TOKEN 으로 이 저장소의 Release 만 만든다.
+# 외부 액션은 커밋 SHA 로 고정한다(태그가 바뀌어도 같은 코드만 돈다).
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      replace:
+        description: "같은 버전의 릴리스가 이미 있으면 지우고 다시 만들기"
+        type: boolean
+        default: false
+      publish:
+        description: "끄면 Release 를 만들지 않고 결과만 Actions 아티팩트로 남김(시험용)"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 버전 확인
+        id: ver
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw -Encoding utf8 | ConvertFrom-Json).version
+          $pkg = (Get-Content package.json -Raw -Encoding utf8 | ConvertFrom-Json).version
+          if ($pkg -ne $v) { throw "package.json($pkg)과 tauri.conf.json($v)의 버전이 다릅니다." }
+          $tag = "v$v"
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne $tag) {
+            throw "태그($env:GITHUB_REF_NAME)와 소스 버전($tag)이 다릅니다."
+          }
+          if (-not (Select-String -Path CHANGELOG.md -SimpleMatch "## $tag" -Quiet)) {
+            throw "CHANGELOG.md 에 '## $tag' 절이 없습니다."
+          }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0 -and "${{ inputs.publish }}" -ne "false" -and "${{ inputs.replace }}" -ne "true") {
+            throw "릴리스 $tag 가 이미 있습니다. 버전을 올리거나, 다시 만들려면 replace 를 켜고 돌리세요."
+          }
+          $global:LASTEXITCODE = 0
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      # 소개 HTML 화면 촬영은 빌드한 앱을 켜야 하므로 WebView2 런타임이 필요하다.
+      - name: WebView2 런타임 확인
+        shell: pwsh
+        run: |
+          $keys = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+                  "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $v = $keys | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Where-Object { $_ -and $_ -ne "0.0.0.0" } | Select-Object -First 1
+          if ($v) { Write-Host "WebView2 $v" }
+          else {
+            Write-Host "WebView2 가 없어 설치합니다."
+            Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$env:RUNNER_TEMP\wv2.exe"
+            Start-Process "$env:RUNNER_TEMP\wv2.exe" -ArgumentList "/silent", "/install" -Wait
+          }
+
+      - name: 설치 파일 + RELEASE.md + 소개 HTML
+        id: rel
+        shell: pwsh
+        run: ./scripts/release.ps1 -CI
+
+      - name: 시험용 아티팩트
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: paperroom-${{ steps.ver.outputs.tag }}-test
+          path: releases/${{ steps.ver.outputs.tag }}/
+          retention-days: 3
+
+      - name: GitHub Release 만들기
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $dir = "releases/$tag"
+          if ("${{ inputs.replace }}" -eq "true") {
+            gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+            if ($LASTEXITCODE -eq 0) { gh release delete $tag --repo $env:GITHUB_REPOSITORY --cleanup-tag --yes }
+            $global:LASTEXITCODE = 0
+          }
+          # GitHub 는 첨부 파일 이름의 한글·공백을 지우므로 영문 이름으로 올리고, 보이는 이름(label)은 원래대로 둔다.
+          $setup = Get-ChildItem $dir -Filter *.exe | Select-Object -First 1
+          $intro = Get-ChildItem $dir -Filter *.html | Select-Object -First 1
+          if (-not $setup -or -not $intro -or -not (Test-Path "$dir/RELEASE.md")) { throw "릴리스 파일이 모자랍니다." }
+          $up = Join-Path $env:RUNNER_TEMP "upload"
+          New-Item -ItemType Directory -Force $up | Out-Null
+          Copy-Item $setup.FullName "$up/PaperRoom_${{ steps.ver.outputs.version }}_x64-setup.exe"
+          Copy-Item $intro.FullName "$up/PaperRoom-$tag-intro.html"
+          Copy-Item "$dir/RELEASE.md" "$up/RELEASE.md"
+          $files = @(
+            "$up/PaperRoom_${{ steps.ver.outputs.version }}_x64-setup.exe#$($setup.Name)",
+            "$up/PaperRoom-$tag-intro.html#$($intro.Name)",
+            "$up/RELEASE.md#RELEASE.md"
+          )
+          gh release create $tag @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Paper Room $tag" --notes-file "$dir/RELEASE.md"
+          if ($LASTEXITCODE -ne 0) { throw "릴리스를 만들지 못했습니다." }

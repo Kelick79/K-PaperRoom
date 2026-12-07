@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" shape-rendering="crispEdges">
+  <!-- 16·24·32px 전용: 화소 격자(64단위)에 맞춘 단순판 -->
+  <rect x="0" y="0" width="1024" height="1024" rx="192" fill="#22305a"/>
+  <path d="M256 192 H576 L768 384 V832 H256 Z" fill="#fbf5e4"/>
+  <path d="M576 192 V384 H768 Z" fill="#cdbf9a"/>
+  <circle cx="768" cy="256" r="160" fill="#ffc94d" shape-rendering="geometricPrecision"/>
+</svg>
