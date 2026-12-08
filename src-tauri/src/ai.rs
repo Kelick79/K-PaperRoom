@@ -167,7 +167,11 @@ fn command_for(exe: &Path) -> Command {
 ///
 /// Codex 는 기록 파일(rollout)을 쓰지 않고(--ephemeral), ChatGPT 앱·플러그인·스킬 안내·AGENTS.md 를 붙이지 않는다.
 /// (Codex 는 MCP 서버를 기다리지 않고 바로 질문을 보내서, 시작 비용 자체는 Claude 보다 훨씬 작다.)
-/// 추론 강도는 바꾸지 않는다(번역 품질에 영향이 있을 수 있어서, 모델 고르기로 조절한다).
+/// 추론 강도는 여기서 바꾸지 않는다(Codex 번역용만 CODEX_LIGHT_EFFORT 로 낮춘다).
+/// Codex 번역용 모델 작업(번역·태그·음성 다듬기)의 추론 강도. 따로 정하지 않으면 medium 으로 나간다.
+/// 2026-12-08 사용자 결정: 번역용만 low. 분석·사고용은 사용자의 Codex 설정 그대로.
+const CODEX_LIGHT_EFFORT: [&str; 2] = ["-c", "model_reasoning_effort=low"];
+
 fn isolate(cmd: &mut Command, cli: &str) {
     match cli {
         "claude" => {
@@ -330,6 +334,9 @@ fn test_once(exe: &Path, id: &str, model: Option<&str>, tag: &str, fast: bool) -
             cmd.args(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--json"]);
             if fast {
                 isolate(&mut cmd, "codex");
+                if tag == "light" {
+                    cmd.args(CODEX_LIGHT_EFFORT);
+                }
             }
             if let Some(m) = &model {
                 cmd.arg("-m").arg(m);
@@ -437,7 +444,7 @@ struct Run {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_once(exe: &Path, cli: &str, root: &Path, job_id: &str, prompt: &str, web: bool, model: Option<&str>, fast: bool, start: Instant) -> Result<Run, String> {
+fn run_once(exe: &Path, cli: &str, root: &Path, job_id: &str, prompt: &str, web: bool, model: Option<&str>, light: bool, fast: bool, start: Instant) -> Result<Run, String> {
     let mut cmd = command_for(exe);
     let last_msg = std::env::temp_dir().join(format!("paperroom-{job_id}.txt"));
     match cli {
@@ -463,6 +470,9 @@ fn run_once(exe: &Path, cli: &str, root: &Path, job_id: &str, prompt: &str, web:
             cmd.args(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never"]);
             if fast {
                 isolate(&mut cmd, cli);
+                if light {
+                    cmd.args(CODEX_LIGHT_EFFORT);
+                }
             }
             if web {
                 cmd.args(["-c", "tools.web_search=true"]);
@@ -531,7 +541,7 @@ pub struct AiResult {
 
 /// AI CLI에 프롬프트를 stdin으로 넘기고 답을 받는다. 문서 파일은 AI가 직접 고치지 못하게 막고,
 /// 바뀐 내용은 답으로만 받는다. 실제 파일 쓰기는 앱이 승인 후에 한다.
-/// model: 비어 있으면 CLI 기본 모델. light: 예전 화면과 맞추려고 받기만 한다(빠른 시작 옵션은 이제 모든 작업에 붙는다).
+/// model: 비어 있으면 CLI 기본 모델. light: 번역용 모델 작업(번역·태그·다듬기). Codex 는 추론 강도를 낮춘다.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn run_ai(
@@ -558,16 +568,16 @@ pub async fn run_ai(
             }
         };
         let model = clean_model(model.as_deref());
-        let _ = light;
+        let light = light.unwrap_or(false);
         let start = Instant::now();
-        let mut r = run_once(&exe, &cli, &root, &job_id, &prompt, web, model.as_deref(), true, start)?;
+        let mut r = run_once(&exe, &cli, &root, &job_id, &prompt, web, model.as_deref(), light, true, start)?;
         let mut fallback_from = None;
         // 지정한 모델이 없어졌거나(새 버전으로 바뀜 등) 옛 CLI가 빠른 시작 옵션을 모르면,
         // CLI 기본값 그대로(빠른 시작 옵션도 빼고) 한 번만 다시 한다. 끝까지 실행됐는데 실패한 경우에만.
         // 오래 돌다 실패한 경우(사용량 한도 등)는 다시 하지 않는다: 느린 기본 설정으로 한 번 더 기다리게 될 뿐이다.
         if !r.ok && r.finished && !r.cancelled && job_alive(&job_id) && start.elapsed().as_secs_f32() < RETRY_WITHIN_SECS {
             fallback_from = model.clone();
-            r = run_once(&exe, &cli, &root, &job_id, &prompt, web, None, false, start)?;
+            r = run_once(&exe, &cli, &root, &job_id, &prompt, web, None, false, false, start)?;
             if !r.ok {
                 fallback_from = None;
             }
