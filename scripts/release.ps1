@@ -101,7 +101,7 @@ if (-not $SkipIntro) {
   Get-Process PaperRoom -ErrorAction SilentlyContinue | Stop-Process -Force
   node scripts\capture-screens.cjs (Resolve-Path $exe).Path (Join-Path $root $shots)
   if ($LASTEXITCODE -ne 0) { Write-Warning "화면을 찍지 못해 소개 HTML 은 고정 화면만으로 만듭니다." }
-  node scripts\make-intro.cjs $Version $BuildDate (Join-Path $root $shots) (Join-Path $root "$dir\Paper Room $tag 소개.html")
+  node scripts\make-intro.cjs $Version $BuildDate (Join-Path $root $shots) (Join-Path $root "$dir\Paper Room $tag intro.html")
   if ($LASTEXITCODE -ne 0) { throw "소개 HTML 을 만들지 못했습니다." }
 }
 

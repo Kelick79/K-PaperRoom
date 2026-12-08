@@ -1,40 +1,40 @@
 ---
-title: 샘플 문서 모음
-tags: [샘플, 테스트, 위키]
+title: Sample documents
+tags: [sample, test, wiki]
 created: 2026-11-30
 ---
 
-# 샘플 문서 모음
+# Sample documents
 
-Paper Room이 잘 그려지는지 확인하는 **샘플 폴더**입니다. 위의 `속성 보기` 버튼을 누르면 frontmatter가 표로 보입니다.
+A **sample folder** for checking that Paper Room renders everything well. Press the `Properties` button above to see the frontmatter as a table.
 
-## 위키 링크
+## Wiki links
 
-- [[회의록]] 으로 이동합니다.
-- [[시장 분석|별칭이 붙은 링크]] 는 하위 폴더 문서로 이동합니다.
-- [[회의록#결정 사항]] 은 문서 안의 특정 제목으로 바로 갑니다.
-- [[없는 문서]] 는 연결할 대상이 없어 흐리게 보입니다.
+- [[Meeting notes]] opens another document.
+- [[Market analysis|A link with an alias]] goes to a document in a subfolder.
+- [[Meeting notes#Decisions]] jumps straight to a heading inside a document.
+- [[Missing document]] has no target, so it looks faded.
 
-## 표 (GFM)
+## Tables (GFM)
 
-| 항목 | 상태 | 담당 |
+| Item | Status | Owner |
 |---|:---:|---|
-| 폴더 트리 | 완료 | Rust |
-| MD 렌더링 | 완료 | React |
-| AI 코멘트 | 예정 | Claude CLI |
+| Folder tree | Done | Rust |
+| Markdown rendering | Done | React |
+| AI comments | Planned | Claude CLI |
 
-## 체크리스트
+## Task list
 
-- [x] 폴더 열기
-- [x] 문서 보기
-- [ ] 영역 마킹 후 AI에게 맡기기
+- [x] Open a folder
+- [x] Read a document
+- [ ] Mark a passage and hand it to the AI
 
-## 코드
+## Code
 
 ```rust
 fn main() {
-    println!("안녕하세요, Paper Room!");
+    println!("Hello, Paper Room!");
 }
 ```
 
-> 인용문도 이렇게 보입니다. 일반 MD 링크 [회의록으로](./회의록.md) 도 동작합니다.
+> Quotes look like this. A regular Markdown link [to the meeting notes](./Meeting%20notes.md) works too.

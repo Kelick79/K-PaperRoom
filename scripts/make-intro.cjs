@@ -2,7 +2,7 @@
 // 쓰는 법: node scripts/make-intro.cjs <버전> <빌드 일시> <화면 폴더> <저장 경로>
 // 결과는 독립형이다: 그림·글꼴을 모두 파일 안에 넣고, 바깥 파일이나 인터넷 주소를 하나도 부르지 않는다.
 // - 화면 폴더: capture-screens.cjs 가 찍은 PNG(01-main.png …)
-// - docs/intro-static/: AI 흐름처럼 자동으로 찍기 어려운 화면(계획, 바뀐 부분, 음성 비교 등)
+// - docs/intro-static/fonts/: 내장 글꼴(Pretendard, SIL OFL)
 // - CHANGELOG.md 에서 이 버전 절을 꺼내 "이번 버전" 칸에 넣는다.
 const fs = require("fs");
 const path = require("path");
@@ -16,7 +16,6 @@ const img = (file) => {
   return "data:image/png;base64," + fs.readFileSync(file).toString("base64");
 };
 const S = (n) => img(path.join(screensDir, n + ".png"));
-const T = (n) => img(path.join(staticDir, n + ".png"));
 // 글꼴(Pretendard, SIL OFL)도 파일 안에 넣어 인터넷 없이도 같은 모양으로 열리게 한다.
 const fontData = () => {
   const f = path.join(staticDir, "fonts", "PretendardVariable.woff2");
@@ -28,7 +27,7 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 function changelogHtml() {
   const log = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8").replace(/\r\n/g, "\n");
   const start = log.indexOf(`## v${version}`);
-  if (start < 0) return "<p>패치 노트가 없습니다.</p>";
+  if (start < 0) return "<p>No release notes.</p>";
   const rest = log.slice(start);
   const next = rest.indexOf("\n## ", 3);
   const sec = (next > 0 ? rest.slice(0, next) : rest).split("\n").slice(1).join("\n").trim();
@@ -52,25 +51,25 @@ function changelogHtml() {
   return html;
 }
 
+// Features without a screenshot are shown as text-only cards (AI flows cannot be captured automatically on the build machine).
 const features = [
-  { t: "폴더를 서재처럼", d: "AI가 만든 MD 문서 폴더를 열면 왼쪽에 폴더 트리, 가운데에 보기 좋게 그린 문서, 오른쪽에 목차와 작업 지시가 나옵니다. [[위키 링크]]와 상대 링크로 문서 사이를 오갑니다. PDF·Word·HTML·텍스트·코드 파일도 읽기 전용으로 열 수 있습니다(HTML 스크립트는 기본으로 꺼 두고 필요할 때만 켭니다).", img: S("01-main") },
-  { t: "번역본을 나란히", d: "다른 언어로 쓴 문서는 번역본 버튼을 누르고 언어를 골라 번역 시작. 원문과 번역을 좌우로 보고, 창이 좁으면 탭으로 넘겨 봅니다. 한 번 번역한 언어는 저장돼 다음엔 바로 보이고, 문서와 같은 언어는 번역하지 않습니다.", img: S("01-main") },
-  { t: "작업마다 AI 모델 고르기", d: "번역은 빠른 모델로, 분석과 편집은 강한 모델로. Claude는 haiku·sonnet·opus 별칭을 고르면 새 버전을 알아서 따라가고, Codex는 PC의 Codex가 알려 주는 최신 모델 목록에서 고릅니다. 번역은 여러 조각을 동시에 보내 더 빨라졌습니다.", img: S("01-main") },
-  { t: "큰 폴더도 한눈에", d: "최근 폴더로 바로 돌아가고, 폴더를 누르면 오른쪽에 문서 수·용량·최근 변경과 하위 폴더 규모가 나옵니다. 폴더 지도는 하위 폴더를 크기만큼의 사각형으로 보여 주고, 원하는 폴더만 골라 트리·검색·그래프를 좁힐 수 있습니다.", img: S("08-folder") || S("09-map") || S("01-main") },
-  { t: "문장에 코멘트 → AI가 고침", d: "문장을 드래그하거나 0.5초 꾹 누르면 코멘트를 달 수 있습니다. AI로 처리!를 누르면 계획부터 보여 주고, 승인하면 고친 뒤 바뀐 부분을 확인하고 반영합니다.", img: T("comment") },
-  { t: "계획 먼저, 반영은 확인 후", d: "AI는 바로 고치지 않고 계획을 먼저 보여 줍니다. 웹 검색 허용은 체크박스로 정합니다. 큰 변경이면 원본을 두고 파생 문서(v2)를 만들자고 권합니다.", img: T("ai-plan") },
-  { t: "바뀐 부분 확인과 버전 기록", d: "고친 줄을 빨강/초록으로 보여 주고, 반영하면 이전 내용이 버전 기록에 남습니다. 언제든 비교하고 되돌릴 수 있습니다.", img: T("ai-diff") },
-  { t: "💡 질문하면 조사해서 새 문서로", d: "폴더나 문서에 질문을 던지면 AI가 주변 문서를 읽고(필요하면 웹 검색) 조사해서, 알맞은 하위 폴더에 새 문서를 만들고 폴더 색인을 갱신합니다.", img: T("research") },
-  { t: "도표·차트·그림", d: "Mermaid 다이어그램, 막대·선·원 차트, SVG를 문서 안에서 그립니다. 그림은 붙여넣거나 Codex로 만들 수 있습니다.", img: S("02-diagram") },
-  { t: "문서 연결 그래프", d: "문서는 점, 링크는 선, 태그는 노란 점으로 보입니다. AI가 태그와 관련 문서 링크도 제안해 위키처럼 자랍니다. 문서가 수천 개여도 바뀐 문서만 다시 읽고, 많으면 지금 문서 주변부터 보여 줍니다.", img: S("03-graph") },
-  { t: "🎤 말로 입력", d: "모든 입력 칸의 🎤를 누르고 말하면 PC 안에서 받아써 넣습니다(whisper.cpp). 편집기에서는 AI가 한 번 다듬은 글과 나란히 보여 주고 고르게 합니다.", img: T("voice-compare") },
-  { t: "직접 편집과 새 노트", d: "원문과 미리보기를 나란히 보며 고치고 Ctrl+S로 저장합니다. 저장도 버전 기록에 남습니다.", img: S("04-editor") },
-  { t: "옵션 한곳에", d: "Claude·Codex CLI 연결과 연결 테스트, 음성 모델(한국어 특화 포함)과 GPU 가속, 작업 지시·버전·보기 설정을 분류해 모았습니다.", img: S("05-voice-options") },
+  { t: "Your folder as a library", d: "Open a folder of Markdown documents made by AI: the folder tree on the left, the document nicely rendered in the middle, the table of contents and instructions on the right. Move between documents with [[wiki links]] and relative links. PDF, Word, HTML, text and code files open read-only (HTML scripts stay off unless you turn them on).", img: S("01-main") },
+  { t: "Large folders at a glance", d: "Jump back to recent folders. Click a folder to see its documents, size, recent changes and subfolder sizes. The folder map shows subfolders as rectangles sized by content, and you can narrow the tree, search and graph to one folder.", img: S("08-folder") || S("09-map") },
+  { t: "Comment on a sentence, the AI edits", d: "Drag across a sentence or press and hold for half a second to leave a comment. Press Run with AI: the AI shows its plan first, and after you approve it edits the document and shows you what changed before anything is applied." },
+  { t: "Plan first, apply after review", d: "The AI never edits right away. You decide whether it may search the web. For large changes it suggests a derived document (v2) and leaves the original alone." },
+  { t: "Diffs and version history", d: "Changed lines are shown in red and green. When you apply them, the previous content is kept in the version history (50 versions per document), ready to compare or restore." },
+  { t: "Ask a question, get a new document", d: "Ask about a folder or document and the AI reads the surrounding documents (and the web if you allow it), writes a new document in a fitting subfolder and updates the folder index." },
+  { t: "Translation side by side", d: "Pick a language and press Start translation to read the original and the translation side by side, or as tabs in a narrow window. Saved translations open instantly next time." },
+  { t: "Diagrams, charts and images", d: "Mermaid diagrams, bar, line and pie charts and SVG are drawn inside the document. Paste images, or create them with Codex.", img: S("02-diagram") },
+  { t: "Document link graph", d: "Documents are dots, links are lines and tags are yellow dots. The AI can suggest tags and related links so the folder grows like a wiki. Even with thousands of documents only changed ones are reread.", img: S("03-graph") },
+  { t: "Edit directly, add notes", d: "Edit the source with a live preview next to it and save with Ctrl+S. Saves are kept in the version history too.", img: S("04-editor") },
+  { t: "Speak instead of typing", d: "Press 🎤 in any input box and speak. Dictation runs on your PC with whisper.cpp; in the editor the AI can tidy the text once and show both versions for you to pick.", img: S("05-voice-options") },
+  { t: "Choose a model per task", d: "A fast model for translation, a stronger one for analysis and editing. Claude uses the haiku, sonnet and opus aliases; Codex lists the models your account can use.", img: S("06-ai-options") },
 ];
 
-const hero = S("02-diagram") || S("01-main") || T("comment");
+const hero = S("02-diagram") || S("01-main");
 const html = `<!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,7 +80,7 @@ const html = `<!DOCTYPE html>
 :root { --bg:#FAFBFC; --card:#fff; --text:#1f2328; --muted:#6b7280; --border:#e3e7ed; --accent:#2563eb; --accent-soft:#e8efff; --code:#f4f6f9; }
 @media (prefers-color-scheme: dark) { :root { --bg:#16181c; --card:#1f2329; --text:#e6e8eb; --muted:#9aa3af; --border:#2c313a; --accent:#6ea0ff; --accent-soft:#23304a; --code:#252a32; } }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font-family: Pretendard, "Segoe UI", "Malgun Gothic", system-ui, sans-serif; line-height:1.7; word-break: keep-all; }
+body { margin:0; background:var(--bg); color:var(--text); font-family: Pretendard, "Segoe UI", "Malgun Gothic", system-ui, sans-serif; line-height:1.7; word-break: normal; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 header { padding: 48px 0 24px; }
 .brand { display:flex; align-items:center; gap:14px; }
@@ -106,6 +105,7 @@ code { background: var(--code); padding: 1px 6px; border-radius: 4px; font-size:
 .feature { display:grid; grid-template-columns: 1fr 1.6fr; gap: 26px; align-items:center; background:var(--card); border:1px solid var(--border); border-radius:14px; padding: 22px; margin-bottom: 18px; }
 .feature:nth-child(even) { grid-template-columns: 1.6fr 1fr; }
 .feature:nth-child(even) .ftext { order: 2; }
+.feature.text-only { grid-template-columns: 1fr; }
 .feature h3 { margin: 0 0 8px; font-size: 20px; }
 .feature p { margin: 0; color: var(--muted); }
 .feature img { width:100%; border-radius:10px; border:1px solid var(--border); cursor: zoom-in; }
@@ -121,40 +121,46 @@ footer { color: var(--muted); font-size: 13px; padding: 30px 0 50px; border-top:
 <body>
 <div class="wrap">
 <header>
-  <div class="brand"><div class="logo" aria-hidden="true"></div><div><h1>Paper Room</h1><div class="meta">버전 ${esc(version)} · 빌드 ${esc(buildDate)} · 작성 Kelick - Directed by Human</div></div></div>
-  <p class="lead">AI가 만든 마크다운 문서 폴더를 서재처럼 읽고, 코멘트와 말로 AI에게 맡겨 다듬는 Windows 업무 보조 앱입니다.</p>
+  <div class="brand"><div class="logo" aria-hidden="true"></div><div><h1>Paper Room</h1><div class="meta">Version ${esc(version)} · Built ${esc(buildDate)} KST · by Kelick - Directed by Human</div></div></div>
+  <p class="lead">A Windows app for reading folders of AI-made Markdown documents like a library, and handing edits to your AI with comments or your voice.</p>
   <div class="tiles">
-    <div class="tile"><b>2종</b><span>구독 중인 Claude Code · Codex CLI로 AI 작업</span></div>
-    <div class="tile"><b>계획 → 확인</b><span>AI는 계획을 먼저 보여 주고, 반영은 바뀐 부분을 확인한 뒤</span></div>
-    <div class="tile"><b>최근 50개</b><span>문서마다 이전 버전을 보관하고 되돌리기</span></div>
-    <div class="tile"><b>PC 안에서</b><span>음성 받아쓰기는 whisper.cpp로 로컬 처리</span></div>
+    <div class="tile"><b>2 CLIs</b><span>AI work runs through your own Claude Code or Codex CLI</span></div>
+    <div class="tile"><b>Plan → review</b><span>The AI shows a plan first; changes apply only after you review them</span></div>
+    <div class="tile"><b>50 versions</b><span>Earlier versions of every document are kept and can be restored</span></div>
+    <div class="tile"><b>On your PC</b><span>Dictation runs locally with whisper.cpp</span></div>
   </div>
-  ${hero ? `<img class="shot" src="${hero}" alt="Paper Room 기본 화면">` : ""}
+  ${hero ? `<img class="shot" src="${hero}" alt="Paper Room main screen">` : ""}
 </header>
 
 <section>
-  <h2>이번 버전 (${esc(version)})에서 바뀐 점</h2>
+  <h2>What's new in ${esc(version)}</h2>
   <div class="changes">${changelogHtml()}</div>
 </section>
 
 <section>
-  <h2>무엇을 할 수 있나</h2>
+  <h2>What you can do</h2>
   ${features
-    .filter((f) => f.img)
-    .map((f) => `<div class="feature"><div class="ftext"><h3>${esc(f.t)}</h3><p>${esc(f.d)}</p></div><img src="${f.img}" alt="${esc(f.t)}" loading="lazy"></div>`)
+    .map((f) => f.img
+      ? `<div class="feature"><div class="ftext"><h3>${esc(f.t)}</h3><p>${esc(f.d)}</p></div><img src="${f.img}" alt="${esc(f.t)}" loading="lazy"></div>`
+      : `<div class="feature text-only"><div class="ftext"><h3>${esc(f.t)}</h3><p>${esc(f.d)}</p></div></div>`)
     .join("\n  ")}
 </section>
 
 <section>
-  <h2>설치와 업데이트</h2>
+  <h2>Install and update</h2>
   <div class="steps">
-    <div class="step"><b>설치</b>같은 폴더의 <code>Paper Room_${esc(version)}_x64-setup.exe</code>를 실행합니다. 관리자 권한은 필요 없습니다.</div>
-    <div class="step"><b>업데이트</b>더 높은 버전 설치 파일을 실행하면 설정과 문서 기록을 유지한 채 바뀝니다.</div>
-    <div class="step"><b>AI 연결</b>PC에 로그인된 Claude Code 또는 Codex CLI를 그대로 씁니다. 옵션에서 연결 테스트를 할 수 있습니다.</div>
+    <div class="step"><b>Install</b>Run <code>PaperRoom_${esc(version)}_x64-setup.exe</code>. No administrator rights needed.</div>
+    <div class="step"><b>Update</b>Run a newer installer; your settings and document history are kept.</div>
+    <div class="step"><b>Connect AI</b>Paper Room uses the Claude Code or Codex CLI signed in on your PC. Test the connection in Options.</div>
   </div>
 </section>
 
-<footer>Paper Room ${esc(version)} · Made by Kelick - Directed by Human · 이 파일은 릴리스할 때 자동으로 만들어집니다.</footer>
+<section>
+  <h2>License</h2>
+  <div class="changes"><p>Paper Room is free software under the GNU General Public License v3.0. Source code: <code>github.com/Kelick79/K-PaperRoom</code>. Third-party licenses are listed in THIRD_PARTY_NOTICES.md in the install folder.</p></div>
+</section>
+
+<footer>Paper Room ${esc(version)} · Made by Kelick - Directed by Human · This file is generated automatically for each release.</footer>
 </div>
 <div class="zoom" id="zoom"><img alt=""></div>
 <script>
