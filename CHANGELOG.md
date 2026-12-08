@@ -11,6 +11,10 @@ Big folders open right away. You no longer wait on "Reading folder…" until eve
 - Folders are now scanned on several threads at once, so the whole count also finishes sooner.
 - If the folder has a README at the top, it opens immediately. Otherwise the folder summary is shown instead of waiting for the scan to pick a first document.
 
+### Also new
+- **Website**: Paper Room now has a home page with screenshots at https://kelick79.github.io/K-PaperRoom/ . Releases no longer include a separate intro HTML file.
+- **Sponsor**: If you'd like to support the project, there is a Sponsor link on GitHub and on the website.
+
 ## v0.8.4 (2026-12-08)
 
 The first public release. Paper Room is now open source under the GNU GPL v3.0.
