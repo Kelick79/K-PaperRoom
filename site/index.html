@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Room: read folders of AI-made Markdown like a library</title>
+<meta name="description" content="Paper Room is a free Windows app for browsing and reading folders of Markdown documents, and for handing edits to your own Claude Code or Codex CLI with comments or your voice.">
+<meta name="author" content="Kelick - Directed by Human">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Paper Room">
+<meta property="og:description" content="Read folders of AI-made Markdown like a library. Comment on a sentence and your AI CLI edits it, after you review the plan and the diff.">
+<meta property="og:image" content="screens/02-diagram.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Built by scripts/make-site.cjs. Placeholders in double braces are filled at build time. -->
+<nav class="top">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top"><img src="icon-128.png" alt="" width="28" height="28">Paper Room</a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/Kelick79/K-PaperRoom">GitHub</a>
+      <a class="sponsor-link" href="https://github.com/sponsors/Kelick79"><span aria-hidden="true">♥</span> Sponsor</a>
+      <a class="btn small" href="{{download_url}}">Download</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">Free and open source · Windows 10 / 11</p>
+    <h1>Read folders of AI-made Markdown<br>like a library.</h1>
+    <p class="lead">Paper Room turns the pile of documents your AI tools produce into a browsable, nicely rendered library. Leave a comment on any sentence and your own Claude Code or Codex CLI edits it, after you approve the plan and review the diff.</p>
+    <div class="cta">
+      <a class="btn" href="{{download_url}}">Download Paper Room {{version}}</a>
+      <a class="btn ghost" href="https://github.com/Kelick79/K-PaperRoom">View source</a>
+    </div>
+    <p class="meta">{{download_meta}} · <a href="https://github.com/Kelick79/K-PaperRoom/releases">All releases</a></p>
+    <figure class="hero-shot" data-shot="02-diagram"><img alt="Paper Room showing a document with a diagram and charts"></figure>
+  </div>
+</header>
+
+<section class="wrap tiles">
+  <div class="tile"><b>Your AI, your account</b><span>AI work runs through the Claude Code or Codex CLI you already use. Nothing is resold.</span></div>
+  <div class="tile"><b>Plan, then review</b><span>The AI shows its plan first. Changes apply only after you see the diff.</span></div>
+  <div class="tile"><b>50 versions kept</b><span>Every document keeps its history next to it, ready to compare or restore.</span></div>
+  <div class="tile"><b>On your PC</b><span>Documents stay local. Dictation runs on your machine with whisper.cpp.</span></div>
+</section>
+
+<section class="wrap" id="features">
+  <h2>What you can do</h2>
+
+  <article class="feature">
+    <div class="ftext"><h3>Your folder as a library</h3><p>Open a folder of Markdown documents: the folder tree on the left, the document rendered in the middle, the outline and instructions on the right. Move between documents with <code>[[wiki links]]</code> and relative links. PDF, Word, HTML, text and code files open read-only.</p></div>
+    <figure class="shot" data-shot="01-main"><img alt="Folder tree, rendered document and instruction panel"></figure>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Large folders at a glance</h3><p>Jump back to recent folders. Click a folder to see its documents, size, recent changes and subfolder sizes. The folder map draws subfolders as rectangles sized by content, and you can narrow the tree, search and graph to a single folder.</p></div>
+    <figure class="shot" data-shot="08-folder"><img alt="Folder summary with sizes and recent changes"></figure>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Comment on a sentence, the AI edits</h3><p>Drag across a sentence, or press and hold for half a second, and write what you want. Press <b>Run with AI</b>: the AI shows a plan first, and after you approve it, edits the document and shows exactly what changed before anything is applied. For large changes it suggests a derived document (v2) and leaves the original alone.</p></div>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Ask a question, get a new document</h3><p>Ask about a folder or a document. The AI reads the surrounding documents (and the web, if you allow it), writes a new document in a fitting subfolder and updates the folder index.</p></div>
+    <figure class="shot" data-shot="07-question"><img alt="Asking a question about a folder"></figure>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Diagrams, charts and images</h3><p>Mermaid diagrams, bar, line and pie charts and SVG are drawn right inside the document. Paste images, or have Codex create them.</p></div>
+    <figure class="shot" data-shot="02-diagram"><img alt="Mermaid diagram and charts in a document"></figure>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Document link graph</h3><p>Documents are dots, links are lines and tags are yellow dots. The AI can suggest tags and related links so the folder grows like a wiki. Even with thousands of documents, only changed files are reread.</p></div>
+    <figure class="shot" data-shot="03-graph"><img alt="Graph of documents, links and tags"></figure>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Translation side by side</h3><p>Pick a language and press <b>Start translation</b> to read the original and the translation side by side, or as tabs in a narrow window. Saved translations open instantly next time.</p></div>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Edit directly, add notes</h3><p>Edit the source with a live preview next to it and save with Ctrl+S. Every save goes into the version history too.</p></div>
+    <figure class="shot" data-shot="04-editor"><img alt="Markdown editor with live preview"></figure>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Speak instead of typing</h3><p>Press the microphone in any input box and speak. Dictation runs on your PC with whisper.cpp. In the editor, the AI can tidy the text once and show both versions for you to pick.</p></div>
+    <figure class="shot" data-shot="05-voice-options"><img alt="Voice input options"></figure>
+  </article>
+
+  <article class="feature">
+    <div class="ftext"><h3>Choose a model per task</h3><p>A fast model for translation, a stronger one for analysis and editing. Claude uses the haiku, sonnet and opus aliases; Codex lists the models your account can use. If a CLI is missing, Paper Room points you to its official install guide.</p></div>
+    <figure class="shot" data-shot="06-ai-options"><img alt="AI connection options"></figure>
+  </article>
+</section>
+
+<section class="wrap" id="how">
+  <h2>How the AI part works</h2>
+  <div class="steps">
+    <div class="step"><span class="num">1</span><b>Mark and ask</b>Select text or long-press it, and write an instruction. Instructions wait in a single queue.</div>
+    <div class="step"><span class="num">2</span><b>Approve the plan</b>Your CLI reads the document and replies with a plan. Nothing changes until you approve it.</div>
+    <div class="step"><span class="num">3</span><b>Review the diff</b>Changed lines show in red and green. Apply them and the previous text is kept as a version.</div>
+  </div>
+  <p class="note">Paper Room does not include or sell any AI service. It runs the Claude Code or Codex CLI you installed and signed in to, so usage counts against your own account under that provider's terms. Without a CLI you can still browse and read everything. Claude is a trademark of Anthropic and Codex of OpenAI; this project is not affiliated with either.</p>
+</section>
+
+<section class="wrap" id="new">
+  <h2>What's new in {{version}}</h2>
+  <div class="card notes">{{notes}}</div>
+</section>
+
+<section class="wrap" id="privacy">
+  <h2>Privacy</h2>
+  <div class="grid3">
+    <div class="card"><b>Documents stay on your PC</b><p>They are sent only to the AI CLI you run, and only when you start an AI task.</p></div>
+    <div class="card"><b>Local dictation</b><p>Audio never leaves your PC. Voice models download from their original publishers only when you choose them.</p></div>
+    <div class="card"><b>No accounts, no tracking</b><p>The app has no sign-in and sends no usage data. History is kept in <code>.paperroom/</code> next to your documents.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="faq">
+  <h2>Questions</h2>
+  <details><summary>Is it free?</summary><p>Yes. Paper Room is free software under the GNU General Public License v3.0. The source code is on <a href="https://github.com/Kelick79/K-PaperRoom">GitHub</a>. If it saves you time, you can support its development through <a href="https://github.com/sponsors/Kelick79">GitHub Sponsors</a>.</p></details>
+  <details><summary>Do I need administrator rights to install?</summary><p>No. The installer installs for your user account only. Running a newer installer updates the app and keeps your settings and document history.</p></details>
+  <details><summary>Windows warns that the installer is from an unknown publisher.</summary><p>The installer is not code-signed. Each release lists the installer's SHA-256 in its RELEASE.md, so you can check the file you downloaded, and you can build it yourself from the source.</p></details>
+  <details><summary>Do I need Claude Code or Codex?</summary><p>Only for the AI features (comments, questions, translation, tags, tidying dictation). Reading, navigating, the graph, the folder map, editing and dictation work without them.</p></details>
+  <details><summary>Does it change my documents on its own?</summary><p>No. Every AI change goes through a plan you approve and a diff you apply. Earlier versions are kept, 50 per document.</p></details>
+  <details><summary>Is there a Mac or Linux version?</summary><p>Not at the moment. Paper Room is built and tested for Windows 10 and 11 (64-bit).</p></details>
+</section>
+
+<section class="wrap final">
+  <h2>Give your AI documents a room.</h2>
+  <a class="btn" href="{{download_url}}">Download Paper Room {{version}}</a>
+  <p class="meta">{{download_meta}}</p>
+  <p class="meta">Free to use. Like it? <a href="https://github.com/sponsors/Kelick79"><span aria-hidden="true">♥</span> Sponsor on GitHub</a></p>
+</section>
+
+<footer>
+  <div class="wrap">Paper Room · Made by Kelick - Directed by Human · <a href="https://github.com/Kelick79/K-PaperRoom/blob/main/LICENSE">GPL-3.0</a> · <a href="https://github.com/Kelick79/K-PaperRoom/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a> · <a href="https://github.com/Kelick79/K-PaperRoom/security/policy">Security</a> · <a href="https://github.com/sponsors/Kelick79">Sponsor</a><br><span class="muted">Screenshots are taken automatically from the latest release ({{screens_from}}).</span></div>
+</footer>
+
+<div class="zoom" id="zoom" hidden><img alt=""></div>
+<script>
+// Click a screenshot to see it larger. The page works without this script.
+const z = document.getElementById("zoom");
+document.querySelectorAll("figure img").forEach((im) => im.addEventListener("click", () => { z.querySelector("img").src = im.src; z.hidden = false; }));
+z.addEventListener("click", () => (z.hidden = true));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") z.hidden = true; });
+</script>
+</body>
+</html>

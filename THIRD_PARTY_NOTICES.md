@@ -36,7 +36,7 @@ SOFTWARE.
 ## 2. Fonts
 
 ### Pretendard (Variable)
-- File: `docs/intro-static/fonts/PretendardVariable.woff2` (embedded in the release intro HTML, unmodified)
+- File: `site/fonts/PretendardVariable.woff2` (served by the project website, unmodified)
 - Source: https://github.com/orioncactus/pretendard
 - License: SIL Open Font License 1.1. The font may not be sold by itself, and modified versions may not use the Reserved Font Names (Pretendard, Source, Noto and others listed below).
 

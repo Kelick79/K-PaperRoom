@@ -6,6 +6,10 @@ A Windows desktop app for browsing and reading folders of Markdown documents, es
 
 Built with Tauri 2 (Rust core + WebView2 UI).
 
+**Website and download:** https://kelick79.github.io/K-PaperRoom/
+
+Paper Room is free. If it helps you, you can [sponsor its development](https://github.com/sponsors/Kelick79).
+
 ## Features
 
 - **Folder library**: Folder tree with file-type icons, folder sizes and recent-change markers, recent folders, folder summary, a treemap "folder map" and "focus on this folder".
@@ -63,7 +67,8 @@ Open the `samples/` folder to try the features quickly.
 
 1. Set the same `version` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
 2. Add a `## v<version> (date)` section at the top of `CHANGELOG.md`.
-3. GitHub Actions → Release → Run workflow. A Windows runner runs `scripts/release.ps1 -CI` and publishes the installer, `RELEASE.md` (version, build date, commit, SHA-256, release notes) and a self-contained intro HTML as release `v<version>` (the tag is created there). The workflow uses no secrets.
+3. GitHub Actions → Release → Run workflow. A Windows runner runs `scripts/release.ps1 -CI` and publishes the installer and `RELEASE.md` (version, build date, commit, SHA-256, release notes) as release `v<version>` (the tag is created there). The workflow uses no secrets.
+4. The website updates itself when the release is published: the **Site** workflow installs the new release on a Windows runner, takes screenshots of `samples/` (`scripts/capture-screens.cjs`), builds the page from `site/` (`scripts/make-site.cjs`) and deploys it to GitHub Pages. Edit the page text in `site/index.html`; a push to `main` that touches `site/` redeploys it. To preview locally: `node scripts/make-site.cjs --out _site` and open `_site/index.html`.
 
 Notes:
 - The About screen shows the build date and commit (`__BUILD_INFO__` in `vite.config.ts`).
