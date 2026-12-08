@@ -1,4 +1,4 @@
-// 빌드한 Paper Room 을 samples 폴더로 켜서 소개용 화면을 찍는다. AI 는 부르지 않는다.
+// Paper Room 을 samples 폴더로 켜서 웹사이트(site/)용 화면을 찍는다. AI 는 부르지 않는다. Site 워크플로가 최신 릴리스를 설치해 부른다.
 // 쓰는 법: node scripts/capture-screens.cjs <PaperRoom.exe 경로> <저장 폴더>
 const { chromium } = require("playwright-core");
 const { spawn, execSync } = require("child_process");
@@ -44,7 +44,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.setViewportSize({ width: 1440, height: 900 }).catch(() => {});
   p.on("dialog", (d) => d.dismiss());
   await p.waitForSelector(".tree-label", { timeout: 20000 });
-  // The intro HTML is in English, so screens are taken with the English UI (the steps below find buttons by English names).
+  // The website is in English, so screens are taken with the English UI (the steps below find buttons by English names).
   // Settings are restored when done.
   const tauriInvoke = (cmd, args) => p.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a), [cmd, args]);
   const origSettings = await tauriInvoke("load_settings").catch(() => null);
