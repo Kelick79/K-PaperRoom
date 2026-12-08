@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.8.6 (unreleased)
+## v0.8.6 (2026-12-08)
 
 AI features start answering sooner.
 
