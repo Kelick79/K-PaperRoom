@@ -23,6 +23,10 @@ on:
         description: "끄면 Release 를 만들지 않고 결과만 Actions 아티팩트로 남김(시험용)"
         type: boolean
         default: true
+      draft:
+        description: "Release 를 초안(draft)으로 만들기. 초안은 쓰기 권한자만 보이고, 확인한 뒤 공개한다"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -139,5 +143,7 @@ jobs:
             "$up/PaperRoom-$tag-intro.html#$($intro.Name)",
             "$up/RELEASE.md#RELEASE.md"
           )
-          gh release create $tag @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Paper Room $tag" --notes-file "$dir/RELEASE.md"
+          $draft = @()
+          if ("${{ inputs.draft }}" -eq "true") { $draft = @("--draft") }
+          gh release create $tag @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Paper Room $tag" --notes-file "$dir/RELEASE.md" @draft
           if ($LASTEXITCODE -ne 0) { throw "릴리스를 만들지 못했습니다." }
