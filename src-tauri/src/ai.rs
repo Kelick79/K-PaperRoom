@@ -165,7 +165,8 @@ fn command_for(exe: &Path) -> Command {
 ///   플래그 대신 환경 변수로 넣어서, 이 기능을 모르는 옛 CLI도 오류 없이 그냥 무시한다.
 /// - 옛 CLI용으로 같은 효과의 환경 변수와 플래그도 함께 넣는다.
 ///
-/// Codex 는 기록 파일(rollout)을 쓰지 않고(--ephemeral), ChatGPT 앱·플러그인을 붙이지 않는다.
+/// Codex 는 기록 파일(rollout)을 쓰지 않고(--ephemeral), ChatGPT 앱·플러그인·스킬 안내·AGENTS.md 를 붙이지 않는다.
+/// (Codex 는 MCP 서버를 기다리지 않고 바로 질문을 보내서, 시작 비용 자체는 Claude 보다 훨씬 작다.)
 /// 추론 강도는 바꾸지 않는다(번역 품질에 영향이 있을 수 있어서, 모델 고르기로 조절한다).
 fn isolate(cmd: &mut Command, cli: &str) {
     match cli {
@@ -180,6 +181,8 @@ fn isolate(cmd: &mut Command, cli: &str) {
         "codex" => {
             cmd.arg("--ephemeral");
             cmd.args(["-c", "features.apps=false", "-c", "plugins._default.enabled=false"]);
+            // 스킬 목록 안내(약 6KB)와 작업 폴더의 AGENTS.md 를 질문마다 싣지 않는다.
+            cmd.args(["-c", "skills.include_instructions=false", "-c", "project_doc_max_bytes=0"]);
         }
         _ => {}
     }
