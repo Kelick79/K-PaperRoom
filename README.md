@@ -8,6 +8,8 @@ Built with Tauri 2 (Rust core + WebView2 UI).
 
 **Website and download:** https://kelick79.github.io/K-PaperRoom/
 
+Paper Room is free. If it helps you, you can [sponsor its development](https://github.com/sponsors/Kelick79).
+
 ## Features
 
 - **Folder library**: Folder tree with file-type icons, folder sizes and recent-change markers, recent folders, folder summary, a treemap "folder map" and "focus on this folder".
