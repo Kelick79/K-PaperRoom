@@ -13,6 +13,57 @@ export interface TreeNode {
   recent?: number;
   /** 마지막으로 바뀐 때(유닉스 초) */
   mtime?: number;
+  /** 아직 다 훑지 않은 폴더(숫자 없음, 보일 파일이 없으면 나중에 빠짐) */
+  pending?: boolean;
+}
+
+/** 큰 폴더를 열 때 뼈대 뒤로 차례로 오는 소식(Rust TreeMsg) */
+export type TreeMsg =
+  | { kind: "part"; path: string; node: TreeNode | null }
+  | { kind: "totals"; path: string; node: TreeNode | null }
+  | { kind: "done"; cancelled: boolean };
+
+/**
+ * path 자리 노드를 바꾼다(null 이면 뺀다). 아직 훑는 중인 폴더 안만 찾아 들어가고,
+ * 바뀐 길의 배열만 새로 만든다. keepChildren 이면 화면에 있는 자식은 그대로 둔다.
+ * 못 찾으면 같은 배열을 돌려준다.
+ */
+export function replaceNode(nodes: TreeNode[], path: string, node: TreeNode | null, keepChildren = false): TreeNode[] {
+  const i = nodes.findIndex((n) => n.path === path);
+  if (i >= 0) {
+    const out = nodes.slice();
+    if (!node) out.splice(i, 1);
+    else out[i] = keepChildren ? { ...node, children: nodes[i].children } : node;
+    return out;
+  }
+  for (let k = 0; k < nodes.length; k++) {
+    const n = nodes[k];
+    if (!n.is_dir || !n.pending || !isInside(path, n.path)) continue;
+    const c = replaceNode(n.children, path, node, keepChildren);
+    if (c === n.children) continue;
+    const out = nodes.slice();
+    out[k] = { ...n, children: c };
+    return out;
+  }
+  return nodes;
+}
+
+export function applyTreeMsg(nodes: TreeNode[], m: TreeMsg): TreeNode[] {
+  if (m.kind === "part") return replaceNode(nodes, m.path, m.node);
+  if (m.kind === "totals") return replaceNode(nodes, m.path, m.node, true);
+  return nodes;
+}
+
+/** 아직 훑는 중이고 자식을 모르는 폴더에, 한 단계만 읽은 자식을 끼운다. */
+export function fillPending(nodes: TreeNode[], path: string, children: TreeNode[]): TreeNode[] {
+  const hit = findDir(nodes, path);
+  if (!hit || !hit.node.pending || hit.node.children.length) return nodes;
+  return replaceNode(nodes, path, { ...hit.node, children });
+}
+
+/** 아직 훑는 중인 폴더가 있나 */
+export function hasPending(nodes: TreeNode[]): boolean {
+  return nodes.some((n) => n.is_dir && (n.pending || hasPending(n.children)));
 }
 
 /** 규모를 잴 기준: MD 문서 수, 보이는 파일 수, 용량 */

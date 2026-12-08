@@ -1,6 +1,6 @@
 [package]
 name = "paper-room"
-version = "0.8.4"
+version = "0.8.5"
 description = "Paper Room: a markdown document library you write with AI"
 authors = ["Kelick - Directed by Human"]
 license = "GPL-3.0-only"

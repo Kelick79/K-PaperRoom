@@ -582,3 +582,9 @@ body { background: var(--bg); }
 .cli-cmd code { flex: 1; min-width: 200px; background: var(--code-bg); padding: 4px 8px; border-radius: 4px; word-break: break-all; user-select: all; }
 .cli-install .cli-hint { margin-left: 0; }
 .modal-desc.small { font-size: 12px; margin: 6px 0; }
+/* 큰 폴더를 여는 동안: 아직 훑는 중인 폴더와 숫자 */
+.spinner.small { display: inline-block; width: 10px; height: 10px; border-width: 1.5px; margin-left: 6px; vertical-align: -1px; }
+.tree-label.pending { opacity: .75; }
+.tree-count.tree-counting { opacity: .6; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .2; } }
+.fs-counting { margin: -6px 0 8px; display: flex; align-items: center; gap: 2px; }

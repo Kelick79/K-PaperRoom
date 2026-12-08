@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc, Channel } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -31,7 +31,7 @@ import TranslateView from "./TranslateView";
 import CliInstall from "./CliInstall";
 import type { CliStatus } from "./lib/cliInstall";
 import RecentMenu, { RecentList, type Recent } from "./RecentFolders";
-import { filterTree, findDir, flatten, humanCount, isInside, metricOf, sumOf, type Metric, type TreeNode } from "./lib/tree";
+import { applyTreeMsg, fillPending, filterTree, findDir, flatten, humanCount, isInside, metricOf, sumOf, type Metric, type TreeMsg, type TreeNode } from "./lib/tree";
 import { humanSize } from "./lib/filetypes";
 import { isMd, kindOf } from "./lib/filetypes";
 import { captureSelection, newId, type Task } from "./lib/tasks";
@@ -39,6 +39,8 @@ import { opts } from "./lib/options";
 import { t, useLang, setLang, setOsLocale, resolveLang, setAiLangSetting } from "./i18n";
 
 const LAST_FOLDER_KEY = "paperroom.lastFolder";
+/** 폴더를 다시 읽기 시작해서 앞서 읽던 것이 멈췄다는 표시(오류로 보이지 않는다) */
+const SUPERSEDED = "tree-scan-superseded";
 
 /** 한 폴더에서 처음 보여 줄 최대 줄 수. 넘으면 "더 보기". */
 const TREE_PAGE = 300;
@@ -88,9 +90,10 @@ function TreeView(props: {
               >
                 <span className="tree-caret">{n.is_dir ? (isOpen ? "▾" : "▸") : ""}</span>
                 <Icon name={n.is_dir ? (isOpen ? "folder-open" : "folder") : FILE_ICON[kind!]} size={15} className="tree-ficon" />
-                <span className={"tree-label" + (n.name === "_index.md" ? " index-label" : "")}>
+                <span className={"tree-label" + (n.name === "_index.md" ? " index-label" : "") + (n.pending ? " pending" : "")}>
                   {n.is_dir ? n.name : n.name === "_index.md" ? t("tree.index") : kind === "md" ? stem(n.name) : n.name}
                 </span>
+                {n.pending && props.metric && <span className="tree-count tree-counting" title={t("tree.counting")}>…</span>}
                 {m && v > 0 && (
                   <span
                     className={"tree-count" + ((n.recent ?? 0) > 0 ? " hot" : "")}
@@ -238,9 +241,57 @@ export default function App() {
   /** 트리에 보여 줄 파일 종류(옵션 tree_filter). */
   const treeMode = useRef("docs");
   const lastTreeMode = useRef<string | null>(null);
-  const readTree = (p: string) => {
+  const treeSeq = useRef(0);
+  /**
+   * 폴더 트리를 읽는다. Rust 가 위쪽 두 단계 뼈대를 먼저 주고, 나머지는 뒤에서 조각으로 보낸다.
+   * onPart 를 주면 뼈대와 조각이 올 때마다(잦으면 묶어서) 그때까지 맞춘 트리를 넘긴다.
+   * 다 오면 완성된 트리로 끝난다. 그사이 다시 읽기 시작하면 앞의 것은 SUPERSEDED 로 끝난다.
+   */
+  const readTree = (p: string, onPart?: (t: TreeNode[]) => void) => {
     lastTreeMode.current = treeMode.current;
-    return invoke<TreeNode[]>("open_folder", { path: p, mode: treeMode.current });
+    const seq = ++treeSeq.current;
+    const latest = () => seq === treeSeq.current;
+    return new Promise<TreeNode[]>((resolve, reject) => {
+      let cur: TreeNode[] | null = null;
+      const early: TreeMsg[] = [];
+      let timer = 0;
+      const flush = () => {
+        timer = 0;
+        if (cur && latest()) onPart?.(cur);
+      };
+      const handle = (m: TreeMsg) => {
+        if (m.kind !== "done") {
+          cur = applyTreeMsg(cur!, m);
+          if (onPart && !timer) timer = window.setTimeout(flush, 150);
+          return;
+        }
+        if (timer) window.clearTimeout(timer);
+        if (m.cancelled || !latest()) return reject(new Error(SUPERSEDED));
+        setTreeLoading(false);
+        resolve(cur!);
+      };
+      const ch = new Channel<TreeMsg>();
+      ch.onmessage = (m) => (cur === null ? early.push(m) : handle(m));
+      invoke<TreeNode[]>("open_folder", { path: p, mode: treeMode.current, onEvent: ch })
+        .then((top) => {
+          cur = top;
+          if (latest()) onPart?.(top);
+          early.splice(0).forEach(handle);
+        })
+        .catch((e) => {
+          if (latest()) setTreeLoading(false);
+          reject(e);
+        });
+    });
+  };
+  /** 아직 훑는 중인 폴더를 펼치면 그 폴더 한 단계를 바로 읽어 끼운다. */
+  const ensureListed = (p: string) => {
+    const hit = findDir(tree, p);
+    if (!hit?.node.pending || hit.node.children.length) return;
+    const seq = treeSeq.current;
+    invoke<TreeNode[]>("list_folder", { path: p, mode: treeMode.current })
+      .then((kids) => seq === treeSeq.current && setTree((t) => fillPending(t, p, kids)))
+      .catch(() => {});
   };
 
   const CLI_LABEL: Record<string, string> = { claude: "Claude Code", codex: "Codex CLI" };
@@ -503,7 +554,10 @@ export default function App() {
   // 보여 줄 파일 종류를 바꾸면(또는 옵션을 늦게 읽어 다르면) 트리를 다시 읽는다.
   useEffect(() => {
     if (!root || treeLoading || lastTreeMode.current === null || lastTreeMode.current === o.tree_filter) return;
-    readTree(root).then(setTree).catch((e) => setError(String(e)));
+    setTreeLoading(true);
+    readTree(root, setTree)
+      .then(setTree)
+      .catch((e) => String(e).includes(SUPERSEDED) || setError(String(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o.tree_filter, root, treeLoading]);
   // 이름(확장자 제외, 소문자) → 경로. [[wikilink]] 를 찾을 때 쓴다.
@@ -537,18 +591,26 @@ export default function App() {
       setCurrent(null);
       setSource("");
       if (openPath) openFile(openPath, true);
-      // 2) 폴더 트리는 뒤에서 읽어 채운다.
-      const t = await readTree(path);
+      // 2) 폴더 트리는 뒤에서 읽어 채운다. 큰 폴더도 기다리지 않게, 위쪽 뼈대가 오면 바로 보이고
+      //    하위 폴더 내용과 숫자(문서 수·용량·막대)는 다 훑은 폴더부터 차례로 채워진다.
+      let first = true;
+      const onPart = (t: TreeNode[]) => {
+        setTree(t);
+        if (!first) return;
+        first = false;
+        setExpanded((prev) => new Set([...prev, ...t.filter((n) => n.is_dir).map((n) => n.path)]));
+        if (!openPath) {
+          // 맨 위 README 가 있으면 열고, 없으면 폴더 요약을 보인다(다 훑을 때까지 기다리지 않는다).
+          const readme = t.find((f) => !f.is_dir && /^(readme|index|home)\.md$/i.test(f.name));
+          if (readme) openFile(readme.path, true, t);
+          else setFolderView(path);
+        }
+      };
+      const t = await readTree(path, onPart);
       setTree(t);
-      setTreeLoading(false);
-      setExpanded((prev) => new Set([...prev, ...t.filter((n) => n.is_dir).map((n) => n.path)]));
-      if (!openPath) {
-        const all = flatten(t).filter((f) => isMd(f.name));
-        const first = all.find((f) => /^(readme|index|home)\.md$/i.test(f.name) && dirname(f.path) === path) ?? all[0];
-        if (first) openFile(first.path, true, t);
-        else setFolderView(path);
-      }
+      if (first) onPart(t);
     } catch (e) {
+      if (String(e).includes(SUPERSEDED)) return;
       setTreeLoading(false);
       setBooting(false);
       setError(String(e));
@@ -889,7 +951,7 @@ export default function App() {
                   closeOverlays();
                   setFolderView(root);
                 }} role="button" title={t("fs.showRoot")}>
-                {basename(root)} <span className="muted">· {t("app.docCount", { n: files.length })}</span>
+                {basename(root)} <span className="muted">· {t("app.docCount", { n: files.length })}{treeLoading && tree.length > 0 && <span className="spinner small" title={t("tree.counting")} />}</span>
               </span>
               <button
                 className={"tree-ask" + (askTargets.has(root) ? " has" : "")}
@@ -932,19 +994,20 @@ export default function App() {
               </select>
             </div>
             <nav className="tree-wrap">
-              {treeLoading && <div className="muted small tree-loading"><span className="spinner" /> {t("app.readingFolder")}</div>}
+              {treeLoading && !tree.length && <div className="muted small tree-loading"><span className="spinner" /> {t("app.readingFolder")}</div>}
               <TreeView
                 nodes={visibleTree}
                 current={current}
                 expanded={expanded}
                 forceOpen={!!q}
-                onToggle={(p) =>
+                onToggle={(p) => {
+                  ensureListed(p);
                   setExpanded((prev) => {
                     const n = new Set(prev);
                     n.has(p) ? n.delete(p) : n.add(p);
                     return n;
-                  })
-                }
+                  });
+                }}
                 onOpen={(p) => {
                   closeOverlays();
                   openFile(p);
@@ -1085,6 +1148,7 @@ export default function App() {
               nodes={folderNodes}
               metric={metric}
               onFolder={(p) => {
+                ensureListed(p);
                 setExpanded((prev) => new Set([...prev, p]));
                 setFolderView(p);
               }}

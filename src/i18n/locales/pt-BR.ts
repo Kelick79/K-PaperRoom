@@ -109,6 +109,7 @@ const ptBR: Record<Key, string> = {
   "tree.filter.docs": "Documentos (MD, PDF, Word, HTML, texto)",
   "tree.filter.all": "Documentos, código e dados",
   "tree.more": "Mostrar mais {n}",
+  "tree.counting": "Ainda contando…",
   "fs.docs": "documentos MD",
   "fs.files": "arquivos",
   "fs.size": "tamanho",

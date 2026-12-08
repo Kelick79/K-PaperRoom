@@ -109,6 +109,7 @@ const de: Record<Key, string> = {
   "tree.filter.docs": "Dokumente (MD, PDF, Word, HTML, Text)",
   "tree.filter.all": "Dokumente, Code und Daten",
   "tree.more": "{n} weitere anzeigen",
+  "tree.counting": "Wird noch gezählt…",
   "fs.docs": "MD-Dokumente",
   "fs.files": "Dateien",
   "fs.size": "Größe",

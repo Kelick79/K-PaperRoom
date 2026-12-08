@@ -5,7 +5,7 @@ import Icon from "./Icon";
 import { t } from "./i18n";
 import { humanSize, kindOf } from "./lib/filetypes";
 import { relativeTo, stem } from "./lib/paths";
-import { flatten, humanCount, metricOf, sumOf, type Metric, type TreeNode } from "./lib/tree";
+import { flatten, hasPending, humanCount, metricOf, sumOf, type Metric, type TreeNode } from "./lib/tree";
 
 const FILE_ICON = { md: "file-md", pdf: "file-pdf", docx: "file-word", html: "file-code", text: "file-text", data: "file-data", code: "file-code" } as const;
 /** 처음 보여 줄 파일 줄 수 */
@@ -34,7 +34,13 @@ export default function FolderSummary(props: {
   const { nodes, metric } = props;
   const [limit, setLimit] = useState(PAGE);
   const s = useMemo(() => sumOf(nodes), [nodes]);
-  const dirs = useMemo(() => nodes.filter((n) => n.is_dir).sort((a, b) => metricOf(b, metric) - metricOf(a, metric)), [nodes, metric]);
+  /** 큰 폴더를 여는 중이면 숫자가 아직 다 모이지 않았다 */
+  const counting = useMemo(() => hasPending(nodes), [nodes]);
+  // 다 센 폴더를 큰 것부터, 아직 세는 폴더는 뒤에
+  const dirs = useMemo(
+    () => nodes.filter((n) => n.is_dir).sort((a, b) => Number(!!a.pending) - Number(!!b.pending) || metricOf(b, metric) - metricOf(a, metric)),
+    [nodes, metric],
+  );
   const own = useMemo(() => nodes.filter((n) => !n.is_dir), [nodes]);
   const recent = useMemo(
     () =>
@@ -78,7 +84,7 @@ export default function FolderSummary(props: {
         <button className="btn small" onClick={() => props.onAsk(props.path)} title={t("tree.askFolder")}>
           <Icon name="bulb" size={14} /> {t("app.analyze")}
         </button>
-        {dirs.length > 0 && (
+        {dirs.length > 0 && !counting && (
           <button className="btn small" onClick={() => props.onMap(props.path)}>
             <Icon name="map" size={14} /> {t("map.title")}
           </button>
@@ -89,6 +95,11 @@ export default function FolderSummary(props: {
           </button>
         )}
       </div>
+      {counting && (
+        <div className="muted small fs-counting">
+          <span className="spinner small" /> {t("tree.counting")}
+        </div>
+      )}
       <div className="fs-stats">
         <div><b>{humanCount(s.md)}</b><span>{t("fs.docs")}</span></div>
         <div><b>{humanCount(s.files)}</b><span>{t("fs.files")}</span></div>
@@ -111,8 +122,8 @@ export default function FolderSummary(props: {
                     <Icon name="folder" size={15} className="tree-ficon" />
                     <span className="fs-name">{d.name}</span>
                     <span className="fs-bar"><span style={{ width: `${(v / max) * 100}%` }} /></span>
-                    <span className="fs-meta small">{fmt(v)}</span>
-                    <span className={"fs-meta small" + ((d.recent ?? 0) > 0 ? " fs-hot" : " muted")}>{(d.recent ?? 0) > 0 ? t("fs.changed", { n: d.recent ?? 0 }) : when(d.mtime)}</span>
+                    <span className="fs-meta small">{d.pending ? <span className="tree-counting">…</span> : fmt(v)}</span>
+                    <span className={"fs-meta small" + ((d.recent ?? 0) > 0 ? " fs-hot" : " muted")}>{d.pending ? "" : (d.recent ?? 0) > 0 ? t("fs.changed", { n: d.recent ?? 0 }) : when(d.mtime)}</span>
                   </button>
                 </li>
               );

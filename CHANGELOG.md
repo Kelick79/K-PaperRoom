@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.8.5 (2026-12-08)
+
+Big folders open right away. You no longer wait on "Reading folder…" until every file has been checked.
+
+### Changes
+- **Big folders show up at once**: The top two levels of the tree appear as soon as you open a folder. The rest of each folder, and the numbers (document count, files, size, changes in the last 7 days, the bars next to each folder), fill in while you work.
+- Folders that are still being counted show "…" instead of a number. A folder that turns out to have no documents disappears from the tree when its count is done.
+- You can open a folder that is still being counted: its next level is read right away.
+- Folders are now scanned on several threads at once, so the whole count also finishes sooner.
+- If the folder has a README at the top, it opens immediately. Otherwise the folder summary is shown instead of waiting for the scan to pick a first document.
+
 ## v0.8.4 (2026-12-08)
 
 The first public release. Paper Room is now open source under the GNU GPL v3.0.

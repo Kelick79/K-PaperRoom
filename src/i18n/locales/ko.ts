@@ -109,6 +109,7 @@ const ko: Record<Key, string> = {
   "tree.filter.docs": "문서 (MD·PDF·Word·HTML·텍스트)",
   "tree.filter.all": "문서와 코드·데이터",
   "tree.more": "{n}개 더 보기",
+  "tree.counting": "아직 세는 중…",
   "fs.docs": "MD 문서",
   "fs.files": "파일",
   "fs.size": "용량",

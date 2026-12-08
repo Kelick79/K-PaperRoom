@@ -109,6 +109,7 @@ const ja: Record<Key, string> = {
   "tree.filter.docs": "文書 (MD・PDF・Word・HTML・テキスト)",
   "tree.filter.all": "文書とコード・データ",
   "tree.more": "さらに{n}件表示",
+  "tree.counting": "まだ数えています…",
   "fs.docs": "MD文書",
   "fs.files": "ファイル",
   "fs.size": "容量",

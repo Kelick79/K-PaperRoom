@@ -107,6 +107,7 @@ const en = {
   "tree.filter.docs": "Documents (MD, PDF, Word, HTML, text)",
   "tree.filter.all": "Documents, code and data",
   "tree.more": "Show {n} more",
+  "tree.counting": "Still counting this folder…",
   "fs.docs": "Markdown docs",
   "fs.files": "files",
   "fs.size": "size",

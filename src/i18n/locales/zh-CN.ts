@@ -109,6 +109,7 @@ const zhCN: Record<Key, string> = {
   "tree.filter.docs": "文档（MD、PDF、Word、HTML、文本）",
   "tree.filter.all": "文档、代码和数据",
   "tree.more": "再显示 {n} 个",
+  "tree.counting": "仍在统计…",
   "fs.docs": "MD 文档",
   "fs.files": "文件",
   "fs.size": "占用空间",
