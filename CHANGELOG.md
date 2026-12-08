@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.8.4 (2026-12-08)
+
+The first public release. Paper Room is now open source under the GNU GPL v3.0.
+
+### Changes
+- **Open source**: The source code is public at github.com/Kelick79/K-PaperRoom under GPL-3.0. The license and the third-party notices (whisper.cpp, the Pretendard font, npm packages and Rust crates) are installed with the app.
+- **English intro and release notes**: The intro page, release notes and sample documents are now in English.
+- The Korean voice-terms example no longer names a company.
+- Release notes built on a local PC no longer record the computer's name.
+
+### Good to know
+- Settings from version 0.8.1 or earlier are no longer moved over automatically. If you are upgrading from one of those versions, install 0.8.3 once first, or set up the options again.
+
 ## v0.8.3 (2026-12-07)
 
 If no AI tool (Claude Code or Codex CLI) is installed, Paper Room now points you to the official install guide.
