@@ -36,6 +36,8 @@ interface TestResult {
   ok: boolean;
   output: string;
   seconds: number;
+  /** 그중 CLI가 켜져서 질문을 보내기까지 걸린 초 */
+  startup?: number;
 }
 
 
@@ -99,7 +101,7 @@ export default function Settings({
       setTests((t) => ({ ...t, [k]: "running" }));
       try {
         const model = modelFor(settings, id, w) || null;
-        const r = await invoke<TestResult>("test_cli", { id, path: settings.clis[id]?.path ?? "", model });
+        const r = await invoke<TestResult>("test_cli", { id, path: settings.clis[id]?.path ?? "", model, light: w === "light" });
         setTests((t) => ({ ...t, [k]: r }));
       } catch (e) {
         setTests((t) => ({ ...t, [k]: { error: String(e) } }));
@@ -231,7 +233,11 @@ export default function Settings({
                     {tr(w === "light" ? "model.light" : "model.heavy")} ·{" "}
                     {"error" in r
                       ? r.error
-                      : `${r.ok ? tr("set.ok") : tr("set.fail")} · ${tr("common.seconds", { s: r.seconds.toFixed(1) })}\n${r.output || tr("set.noOutput")}`}
+                      : `${r.ok ? tr("set.ok") : tr("set.fail")} · ${
+                          r.startup != null
+                            ? tr("set.timing", { s: r.seconds.toFixed(1), a: r.startup.toFixed(1), b: Math.max(0, r.seconds - r.startup).toFixed(1) })
+                            : tr("common.seconds", { s: r.seconds.toFixed(1) })
+                        }\n${r.output || tr("set.noOutput")}`}
                   </pre>
                 ) : null;
               })}

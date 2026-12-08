@@ -359,6 +359,7 @@ const de: Record<Key, string> = {
   "set.test": "Verbindung testen",
   "set.testDesc": "Sendet eine kurze Frage, um zu prüfen, ob wirklich eine Antwort kommt.",
   "set.ok": "Erfolgreich",
+  "set.timing": "{s} s (Start {a} s · Modellantwort {b} s)",
   "set.fail": "Fehlgeschlagen",
   "set.noOutput": "(keine Ausgabe)",
   "set.planFirst": "Vor dem Ausführen einen Plan zeigen",

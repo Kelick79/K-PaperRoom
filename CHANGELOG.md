@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.6 (unreleased)
+
+AI features start answering sooner.
+
+### Changes
+- **Faster AI calls with Claude Code**: Paper Room now starts Claude Code without your personal add-ons: installed plugins and their startup hooks, MCP servers, claude.ai connectors, CLAUDE.md files and skills. Before, every AI call loaded all of them again, waited for MCP servers to connect, and sent their text and tool descriptions to the model with each question. Paper Room never used them. Your login, model choice and settings are not affected.
+- **Codex** runs without saving a session file and without ChatGPT apps or plugins attached.
+- **Connection test shows where the time goes**: The result now splits the time into "CLI overhead" (starting the CLI and loading its setup) and "model answer". The test also uses the same options as real AI work, so the number you see is what each AI call costs.
+- If an older CLI does not understand the new options, Paper Room tries once more without them, as before. It no longer retries a job that ran for a long time and then failed (for example at a usage limit), so you don't wait twice.
+
 ## v0.8.5 (2026-12-08)
 
 Big folders open right away. You no longer wait on "Reading folder…" until every file has been checked.

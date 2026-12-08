@@ -359,6 +359,7 @@ const ko: Record<Key, string> = {
   "set.test": "연결 테스트",
   "set.testDesc": "짧은 질문 하나를 보내 실제로 답하는지 확인합니다.",
   "set.ok": "성공",
+  "set.timing": "{s}초 (CLI 준비 {a}초 · 모델 답 {b}초)",
   "set.fail": "실패",
   "set.noOutput": "(출력 없음)",
   "set.planFirst": "실행 전에 계획 먼저 보기",

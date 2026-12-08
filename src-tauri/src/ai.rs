@@ -153,6 +153,38 @@ fn command_for(exe: &Path) -> Command {
     cmd
 }
 
+/// 앱이 부르는 CLI를 사용자의 전역 꾸밈과 떼어 놓아 시작을 빠르게 한다.
+///
+/// Claude Code 는 `claude -p` 를 한 번 부를 때마다 사용자 PC에 깔린 플러그인의 훅(SessionStart 등),
+/// claude.ai 계정에 연결된 커넥터(MCP), ~/.claude.json·.mcp.json 의 MCP 서버, CLAUDE.md, 스킬 목록을
+/// 모두 새로 불러온다. 첫 차례는 연결 중인 MCP 서버를 기다리고, 훅이 넣은 글과 커넥터 도구 설명은
+/// 질문마다 모델에 함께 보내진다. 또 `--tools` 로 도구를 좁히면 도구 검색이 꺼져 MCP 도구 설명이
+/// 전부 한꺼번에 실린다. 앱은 이 중 어느 것도 쓰지 않으므로 모두 끈다.
+/// - CLAUDE_CODE_SAFE_MODE=1 (= --safe-mode): 설치한 플러그인·훅·MCP·claude.ai 커넥터·CLAUDE.md·스킬을 끈다.
+///   로그인, 모델 고르기, 기본 도구, 권한은 그대로다(--bare 와 달리 구독 로그인을 쓴다).
+///   플래그 대신 환경 변수로 넣어서, 이 기능을 모르는 옛 CLI도 오류 없이 그냥 무시한다.
+/// - 옛 CLI용으로 같은 효과의 환경 변수와 플래그도 함께 넣는다.
+///
+/// Codex 는 기록 파일(rollout)을 쓰지 않고(--ephemeral), ChatGPT 앱·플러그인을 붙이지 않는다.
+/// 추론 강도는 바꾸지 않는다(번역 품질에 영향이 있을 수 있어서, 모델 고르기로 조절한다).
+fn isolate(cmd: &mut Command, cli: &str) {
+    match cli {
+        "claude" => {
+            cmd.env("CLAUDE_CODE_SAFE_MODE", "1")
+                .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1")
+                .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
+                .env("CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS", "1")
+                .env("ENABLE_CLAUDEAI_MCP_SERVERS", "false");
+            cmd.args(["--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands"]);
+        }
+        "codex" => {
+            cmd.arg("--ephemeral");
+            cmd.args(["-c", "features.apps=false", "-c", "plugins._default.enabled=false"]);
+        }
+        _ => {}
+    }
+}
+
 /// 명령을 실행하고 제한 시간 안에 끝나면 (성공 여부, 표준 출력, 표준 오류)를 돌려준다.
 fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Result<(bool, String, String), String> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -228,42 +260,149 @@ pub struct TestResult {
     ok: bool,
     output: String,
     seconds: f32,
+    /// 그중 CLI가 켜지고 질문을 보내기까지 걸린 시간(설정·플러그인·MCP 불러오기 등). 모르면 없음.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    startup: Option<f32>,
 }
 
 /// 짧은 질문을 하나 보내서 CLI가 실제로 답하는지(로그인 상태 포함) 확인한다.
+/// 실제 작업과 같은 옵션으로 불러서, 걸린 시간이 실제 작업의 시작 비용을 그대로 보여 준다.
+/// 시간은 "켜지기까지"와 "모델이 답하기까지"로 나눠 알려 준다.
+/// - Claude: --output-format json 결과의 duration_api_ms(모델 응답 시간)를 뺀 나머지가 켜지는 시간.
+/// - Codex: --json 이벤트 중 turn.started 가 나온 때까지가 켜지는 시간.
 #[tauri::command]
-pub async fn test_cli(id: String, path: String, model: Option<String>) -> Result<TestResult, String> {
+pub async fn test_cli(id: String, path: String, model: Option<String>, light: Option<bool>) -> Result<TestResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let exe = resolve(&id, &path)?;
-        let prompt = "Reply with exactly the word OK and nothing else.";
         let model = clean_model(model.as_deref());
-        let mut cmd = command_for(&exe);
-        match id.as_str() {
-            "claude" => {
-                cmd.args(["-p", prompt]);
-                if let Some(m) = &model {
-                    cmd.arg("--model").arg(m);
+        let tag = if light.unwrap_or(false) { "light" } else { "heavy" };
+        let r = test_once(&exe, &id, model.as_deref(), tag, true)?;
+        // 옛 CLI가 빠른 시작 옵션을 몰라 바로 실패했으면, 실제 작업처럼 옵션 없이 한 번 더 해 본다.
+        if !r.ok && r.seconds < RETRY_WITHIN_SECS {
+            if let Ok(r2) = test_once(&exe, &id, model.as_deref(), tag, false) {
+                if r2.ok {
+                    return Ok(r2);
                 }
             }
-            "codex" => {
-                cmd.args(["exec", "--skip-git-repo-check"]);
-                if let Some(m) = &model {
-                    cmd.arg("-m").arg(m);
-                }
-                cmd.arg(prompt);
-            }
-            _ => return Err(tr("err.unknownCli")),
         }
-        cmd.current_dir(std::env::temp_dir());
-        let start = Instant::now();
-        let (ok, o, e) = run_with_timeout(cmd, Duration::from_secs(120))?;
-        let output = if ok && !o.is_empty() { o } else if e.is_empty() { o } else { format!("{o}\n{e}").trim().to_string() };
-        Ok(TestResult { ok, output, seconds: start.elapsed().as_secs_f32() })
+        Ok(r)
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
+/// 빠른 시작 옵션 때문에 실패했다고 볼 수 있는 시간. 이보다 오래 돌다 실패한 작업은 다시 하지 않는다
+/// (사용량 한도·로그인 풀림 같은 실패를 느린 기본 설정으로 한 번 더 기다리게 하지 않으려고).
+const RETRY_WITHIN_SECS: f32 = 20.0;
+
+/// 프로세스와 그 자식들(.cmd 를 거친 경우 cmd.exe 아래의 실제 CLI)까지 끈다.
+fn kill_tree(child: &mut std::process::Child) {
+    #[cfg(windows)]
+    {
+        let mut k = Command::new("taskkill");
+        k.args(["/T", "/F", "/PID", &child.id().to_string()]).stdout(Stdio::null()).stderr(Stdio::null());
+        k.creation_flags(CREATE_NO_WINDOW);
+        let _ = k.status();
+    }
+    let _ = child.kill();
+}
+
+fn test_once(exe: &Path, id: &str, model: Option<&str>, tag: &str, fast: bool) -> Result<TestResult, String> {
+    let prompt = "Reply with exactly the word OK and nothing else.";
+    let model = model.map(|m| m.to_string());
+    let last_msg = std::env::temp_dir().join(format!("paperroom-test-{}-{}-{}.txt", id, tag, std::process::id()));
+    let mut cmd = command_for(exe);
+    match id {
+        "claude" => {
+            // 질문은 -p 바로 뒤에 둔다(--tools 같은 여러 값 옵션 뒤에 두면 그 값으로 먹힌다).
+            cmd.args(["-p", prompt, "--output-format", "json"]);
+            if let Some(m) = &model {
+                cmd.arg("--model").arg(m);
+            }
+            if fast {
+                isolate(&mut cmd, "claude");
+            }
+        }
+        "codex" => {
+            cmd.args(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--json"]);
+            if fast {
+                isolate(&mut cmd, "codex");
+            }
+            if let Some(m) = &model {
+                cmd.arg("-m").arg(m);
+            }
+            cmd.arg("--output-last-message").arg(&last_msg);
+            cmd.arg(prompt);
+        }
+        _ => return Err(tr("err.unknownCli")),
+    }
+    cmd.current_dir(std::env::temp_dir());
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let start = Instant::now();
+    let mut child = cmd.spawn().map_err(|e| trf("err.runFailed", &[("e", &e)]))?;
+    let stdout = child.stdout.take().unwrap();
+    let mut stderr = child.stderr.take().unwrap();
+    // 줄마다 도착 시각을 같이 적어 둔다(Codex 의 turn.started 시각을 알려고).
+    let out_t = std::thread::spawn(move || {
+        use std::io::BufRead;
+        let mut lines = Vec::new();
+        for line in std::io::BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
+            lines.push((start.elapsed().as_secs_f32(), decode_output(&line)));
+        }
+        lines
+    });
+    let err_t = std::thread::spawn(move || {
+        let mut s = Vec::new();
+        let _ = stderr.read_to_end(&mut s);
+        s
+    });
+    let timeout = Duration::from_secs(120);
+    let status = loop {
+        if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
+            break st;
+        }
+        if start.elapsed() > timeout {
+            kill_tree(&mut child);
+            let _ = fs::remove_file(&last_msg);
+            return Err(trf("err.timeout", &[("s", &timeout.as_secs())]));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let seconds = start.elapsed().as_secs_f32();
+    let lines = out_t.join().unwrap_or_default();
+    let e = decode_output(&err_t.join().unwrap_or_default()).trim().to_string();
+    let (answer, startup) = if id == "claude" { claude_test_answer(&lines, seconds) } else { codex_test_answer(&lines, &last_msg) };
+    let _ = fs::remove_file(&last_msg);
+    let ok = status.success();
+    let raw = lines.iter().map(|l| l.1.as_str()).collect::<Vec<_>>().join("\n");
+    let o = answer.unwrap_or(raw).trim().to_string();
+    let output = if ok && !o.is_empty() { o } else if e.is_empty() { o } else { format!("{o}\n{e}").trim().to_string() };
+    Ok(TestResult { ok, output, seconds, startup })
+}
+
+/// Claude 의 --output-format json 결과에서 (답, 켜지는 데 걸린 초)를 꺼낸다.
+fn claude_test_answer(lines: &[(f32, String)], seconds: f32) -> (Option<String>, Option<f32>) {
+    for (_, l) in lines.iter().rev() {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(l.trim()) else { continue };
+        if v.get("type").and_then(|t| t.as_str()) != Some("result") {
+            continue;
+        }
+        let answer = v.get("result").and_then(|r| r.as_str()).map(|r| r.to_string());
+        let startup = v.get("duration_api_ms").and_then(|d| d.as_f64()).map(|api| (seconds - api as f32 / 1000.0).max(0.0));
+        return (answer, startup);
+    }
+    (None, None)
+}
+
+/// Codex 의 --json 이벤트에서 (답, 켜지는 데 걸린 초)를 꺼낸다.
+fn codex_test_answer(lines: &[(f32, String)], last_msg: &Path) -> (Option<String>, Option<f32>) {
+    let startup = lines
+        .iter()
+        .find(|(_, l)| serde_json::from_str::<serde_json::Value>(l.trim()).ok().and_then(|v| v.get("type").and_then(|t| t.as_str()).map(|t| t == "turn.started")).unwrap_or(false))
+        .map(|(t, _)| *t);
+    let answer = fs::read_to_string(last_msg).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+    (answer, startup)
+}
 
 // ---------- 문서 작업 실행 (계획 짜기, 고치기) ----------
 
@@ -295,7 +434,7 @@ struct Run {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_once(exe: &Path, cli: &str, root: &Path, job_id: &str, prompt: &str, web: bool, model: Option<&str>, light: bool, start: Instant) -> Result<Run, String> {
+fn run_once(exe: &Path, cli: &str, root: &Path, job_id: &str, prompt: &str, web: bool, model: Option<&str>, fast: bool, start: Instant) -> Result<Run, String> {
     let mut cmd = command_for(exe);
     let last_msg = std::env::temp_dir().join(format!("paperroom-{job_id}.txt"));
     match cli {
@@ -313,14 +452,15 @@ fn run_once(exe: &Path, cli: &str, root: &Path, job_id: &str, prompt: &str, web:
             if let Some(m) = model {
                 cmd.arg("--model").arg(m);
             }
-            if light {
-                // 가벼운 작업은 MCP 서버를 띄우지 않고, 세션 기록·슬래시 명령도 건너뛰어 시작을 빠르게 한다.
-                // (--bare 가 가장 빠르지만 구독 로그인을 쓰지 않고 API 키만 받아서 쓰지 않는다.)
-                cmd.args(["--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands"]);
+            if fast {
+                isolate(&mut cmd, cli);
             }
         }
         "codex" => {
             cmd.args(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never"]);
+            if fast {
+                isolate(&mut cmd, cli);
+            }
             if web {
                 cmd.args(["-c", "tools.web_search=true"]);
             }
@@ -388,7 +528,7 @@ pub struct AiResult {
 
 /// AI CLI에 프롬프트를 stdin으로 넘기고 답을 받는다. 문서 파일은 AI가 직접 고치지 못하게 막고,
 /// 바뀐 내용은 답으로만 받는다. 실제 파일 쓰기는 앱이 승인 후에 한다.
-/// model: 비어 있으면 CLI 기본 모델. light: 가벼운 작업(번역 등)이라 시작을 빠르게 하는 옵션을 붙인다.
+/// model: 비어 있으면 CLI 기본 모델. light: 예전 화면과 맞추려고 받기만 한다(빠른 시작 옵션은 이제 모든 작업에 붙는다).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn run_ai(
@@ -415,14 +555,15 @@ pub async fn run_ai(
             }
         };
         let model = clean_model(model.as_deref());
-        let light = light.unwrap_or(false);
+        let _ = light;
         let start = Instant::now();
-        let mut r = run_once(&exe, &cli, &root, &job_id, &prompt, web, model.as_deref(), light, start)?;
+        let mut r = run_once(&exe, &cli, &root, &job_id, &prompt, web, model.as_deref(), true, start)?;
         let mut fallback_from = None;
         // 지정한 모델이 없어졌거나(새 버전으로 바뀜 등) 옛 CLI가 빠른 시작 옵션을 모르면,
-        // CLI 기본값 그대로 한 번만 다시 한다. 끝까지 실행됐는데 실패한 경우에만.
-        if !r.ok && r.finished && !r.cancelled && job_alive(&job_id) && (model.is_some() || light) {
-            fallback_from = Some(model.clone().unwrap_or_default());
+        // CLI 기본값 그대로(빠른 시작 옵션도 빼고) 한 번만 다시 한다. 끝까지 실행됐는데 실패한 경우에만.
+        // 오래 돌다 실패한 경우(사용량 한도 등)는 다시 하지 않는다: 느린 기본 설정으로 한 번 더 기다리게 될 뿐이다.
+        if !r.ok && r.finished && !r.cancelled && job_alive(&job_id) && start.elapsed().as_secs_f32() < RETRY_WITHIN_SECS {
+            fallback_from = model.clone();
             r = run_once(&exe, &cli, &root, &job_id, &prompt, web, None, false, start)?;
             if !r.ok {
                 fallback_from = None;
@@ -582,7 +723,21 @@ pub fn decode_output(bytes: &[u8]) -> String {
 }
 #[cfg(test)]
 mod tests {
-    use super::clean_model;
+    use super::*;
+
+    #[test]
+    fn test_timing_split() {
+        let lines = vec![(9.5, r#"{"type":"result","subtype":"success","result":"OK","duration_ms":9000,"duration_api_ms":2500}"#.to_string())];
+        let (a, s) = claude_test_answer(&lines, 10.0);
+        assert_eq!(a.as_deref(), Some("OK"));
+        assert!((s.unwrap() - 7.5).abs() < 0.01);
+        let lines = vec![
+            (0.4, r#"{"type":"thread.started","thread_id":"x"}"#.to_string()),
+            (1.25, r#"{"type":"turn.started"}"#.to_string()),
+        ];
+        let (_, s) = codex_test_answer(&lines, Path::new("/nonexistent-paperroom"));
+        assert_eq!(s, Some(1.25));
+    }
 
     #[test]
     fn model_names() {

@@ -359,6 +359,7 @@ const zhCN: Record<Key, string> = {
   "set.test": "测试连接",
   "set.testDesc": "发送一个简短问题，确认它能真正作答。",
   "set.ok": "成功",
+  "set.timing": "{s} 秒（CLI 启动 {a} 秒 · 模型回答 {b} 秒）",
   "set.fail": "失败",
   "set.noOutput": "（无输出）",
   "set.planFirst": "执行前先查看计划",

@@ -359,6 +359,7 @@ const ptBR: Record<Key, string> = {
   "set.test": "Testar conexão",
   "set.testDesc": "Envia uma pergunta curta para conferir se responde de verdade.",
   "set.ok": "Sucesso",
+  "set.timing": "{s} s (inicialização {a} s · resposta do modelo {b} s)",
   "set.fail": "Falhou",
   "set.noOutput": "(sem saída)",
   "set.planFirst": "Mostrar um plano antes de executar",

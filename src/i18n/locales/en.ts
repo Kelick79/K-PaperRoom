@@ -357,6 +357,7 @@ const en = {
   "set.test": "Test connection",
   "set.testDesc": "Sends one short question to check that it really answers.",
   "set.ok": "Success",
+  "set.timing": "{s}s (CLI overhead {a}s · model answer {b}s)",
   "set.fail": "Failed",
   "set.noOutput": "(no output)",
   "set.planFirst": "Show a plan before running",

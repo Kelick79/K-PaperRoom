@@ -359,6 +359,7 @@ const ja: Record<Key, string> = {
   "set.test": "接続テスト",
   "set.testDesc": "短い質問を一つ送り、実際に応答するか確認します。",
   "set.ok": "成功",
+  "set.timing": "{s}秒（CLI 起動 {a}秒・モデル応答 {b}秒）",
   "set.fail": "失敗",
   "set.noOutput": "(出力なし)",
   "set.planFirst": "実行前に計画を表示",
